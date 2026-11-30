@@ -147,6 +147,75 @@ function test_estimates(
     end
 end
 
+# compare a per-row partable column (e.g. :std_all) against the matching
+# column of the lavaan solution; rows without a lavaan value (NaN) are skipped,
+# but their number must equal `skipped_rows` (0 by default), so that a hole in
+# the row matching fails loudly instead of silently shrinking the comparison
+function test_estimates_rows(
+    partable::ParameterTable,
+    partable_lav;
+    col::Symbol,
+    lav_col::Symbol,
+    rtol = 1e-10,
+    atol = 0,
+    lav_group = nothing,
+    skipped_rows::Integer = 0,
+)
+    actual = partable.columns[col]
+    expected = StructuralEquationModels.lavaan_row_values(
+        partable_lav,
+        partable,
+        lav_col,
+        lav_group,
+    )
+    mask = .!isnan.(expected)
+    @test count(!, mask) == skipped_rows
+    @test isapprox_infnorm(actual[mask], expected[mask]; atol = atol, rtol = rtol)
+end
+
+function test_estimates_rows(
+    ens_partable::EnsembleParameterTable,
+    partable_lav;
+    lav_groups::AbstractDict,
+    kwargs...,
+)
+    for (key, partable) in pairs(ens_partable.tables)
+        test_estimates_rows(partable, partable_lav; lav_group = lav_groups[key], kwargs...)
+    end
+end
+
+# compare explained_variance(fit) against the `op == "r2"` rows of the lavaan
+# solution: every lavaan R² must match, and every variable lavaan does not
+# report an R² for (exogenous) must be exactly zero
+function test_explained_variance(
+    fit::SemFit,
+    partable_lav;
+    rtol = 1e-10,
+    atol = 0,
+    lav_groups::Union{AbstractDict, Nothing} = nothing,
+)
+    df = explained_variance(fit)
+    for group in (isnothing(lav_groups) ? (nothing,) : keys(lav_groups))
+        subdf = isnothing(group) ? df : df[df.group .== group, :]
+        lav_mask = partable_lav.op .== "r2"
+        isnothing(group) || (lav_mask .&= partable_lav.group .== lav_groups[group])
+        lav_vars = Symbol.(partable_lav.lhs[lav_mask])
+        lav_r2 = partable_lav.est[lav_mask]
+        @test !isempty(lav_vars) # reference solution must contain R² values
+
+        r2_index = Dict(v => i for (i, v) in enumerate(subdf.variable))
+        for (v, r2_lav) in zip(lav_vars, lav_r2)
+            @test haskey(r2_index, v)
+            haskey(r2_index, v) || continue
+            @test subdf.R2[r2_index[v]] ≈ r2_lav rtol = rtol atol = atol
+        end
+        for (i, v) in enumerate(subdf.variable)
+            (v ∈ lav_vars) && continue
+            @test subdf.R2[i] == 0.0
+        end
+    end
+end
+
 function test_bootstrap(
     model_fit::SemFit;
     compare_hessian = true,

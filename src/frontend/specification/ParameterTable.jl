@@ -406,6 +406,73 @@ function update_se_hessian!(
 end
 
 """
+    lavaan_row_index(partable_lav, partable::ParameterTable,
+                     from::Symbol, relation::Symbol, to::Symbol,
+                     lav_group = nothing)
+
+Find the row of the lavaan parameter table `partable_lav` that matches the
+`from`-`relation`-`to` row of `partable`.
+
+Mean parameters (`from == Symbol(1)`) are matched to the lavaan `~1` operator,
+directed (`→`) relations to `=~` (latent to observed) or `~` (otherwise),
+and undirected (`↔`) relations to `~~` in both variable orders.
+If `lav_group` is specified, only the lavaan rows of that group are considered.
+
+Returns the index of the matching row, or `nothing` if there is no match.
+Throws an error if multiple rows match.
+"""
+function lavaan_row_index(
+    partable_lav,
+    partable::ParameterTable,
+    from::Symbol,
+    relation::Symbol,
+    to::Symbol,
+    lav_group = nothing,
+)
+    # find indices of all df rows where f is true
+    findallrows(f::Function, df) = findall(f(r) for r in eachrow(df))
+    ingroup(r) = isnothing(lav_group) || r[:group] == lav_group
+
+    if from == Symbol(1) # mean parameter
+        lav_ind = findallrows(
+            r -> r[:lhs] == String(to) && r[:op] == "~1" && ingroup(r),
+            partable_lav,
+        )
+    elseif relation == :↔ # symmetric: match both variable orders
+        lav_ind = findallrows(
+            r ->
+                (
+                    (r[:lhs] == String(from) && r[:rhs] == String(to)) ||
+                    (r[:lhs] == String(to) && r[:rhs] == String(from))
+                ) &&
+                r[:op] == "~~" &&
+                ingroup(r),
+            partable_lav,
+        )
+    elseif relation == :→
+        if (from ∈ partable.latent_vars) && (to ∈ partable.observed_vars)
+            lav_lhs, lav_op, lav_rhs = String(from), "=~", String(to)
+        else
+            lav_lhs, lav_op, lav_rhs = String(to), "~", String(from)
+        end
+        lav_ind = findallrows(
+            r ->
+                r[:lhs] == lav_lhs && r[:op] == lav_op && r[:rhs] == lav_rhs && ingroup(r),
+            partable_lav,
+        )
+    else
+        throw(ArgumentError("Unsupported relation: $relation"))
+    end
+
+    (length(lav_ind) <= 1) || throw(
+        ErrorException(
+            "Parameter ($from $relation $to) was found multiple times in the lavaan solution",
+        ),
+    )
+    return isempty(lav_ind) ? nothing : lav_ind[1]
+end
+
+"""
     lavaan_params!(out::AbstractVector, partable_lav,
                          partable::ParameterTable,
                          lav_col::Symbol = :est, lav_group = nothing)
@@ -428,10 +495,6 @@ function lavaan_params!(
     lav_col::Symbol = :est,
     lav_group = nothing,
 )
-
-    # find indices of all df row where f is true
-    findallrows(f::Function, df) = findall(f(r) for r in eachrow(df))
-
     (length(out) == nparams(partable)) || throw(
         DimensionMismatch(
             "The length of parameter values vector ($(length(out))) does not match the number of parameters ($(nparams(partable)))",
@@ -447,67 +510,15 @@ function lavaan_params!(
             k in [:from, :to, :relation, :label]
         ]...,
     )
-        lav_ind = nothing
-
-        if from == Symbol(1)
-            lav_ind = findallrows(
-                r ->
-                    r[:lhs] == String(to) &&
-                    r[:op] == "~1" &&
-                    (isnothing(lav_group) || r[:group] == lav_group),
-                partable_lav,
-            )
-        else
-            if type == :↔
-                lav_type = "~~"
-            elseif type == :→
-                if (from ∈ partable.latent_vars) && (to ∈ partable.observed_vars)
-                    lav_type = "=~"
-                else
-                    lav_type = "~"
-                    from, to = to, from
-                end
-            end
-
-            if lav_type == "~~"
-                lav_ind = findallrows(
-                    r ->
-                        (
-                            (r[:lhs] == String(from) && r[:rhs] == String(to)) ||
-                            (r[:lhs] == String(to) && r[:rhs] == String(from))
-                        ) &&
-                        r[:op] == lav_type &&
-                        (isnothing(lav_group) || r[:group] == lav_group),
-                    partable_lav,
-                )
-            else
-                lav_ind = findallrows(
-                    r ->
-                        r[:lhs] == String(from) &&
-                        r[:rhs] == String(to) &&
-                        r[:op] == lav_type &&
-                        (isnothing(lav_group) || r[:group] == lav_group),
-                    partable_lav,
-                )
-            end
-        end
-
-        if length(lav_ind) == 0
-            throw(
-                ErrorException(
-                    "Parameter $id ($from $type $to) could not be found in the lavaan solution",
-                ),
-            )
-        elseif length(lav_ind) > 1
-            throw(
-                ErrorException(
-                    "At least one parameter was found twice in the lavaan solution",
-                ),
-            )
-        end
+        lav_ind = lavaan_row_index(partable_lav, partable, from, type, to, lav_group)
+        isnothing(lav_ind) && throw(
+            ErrorException(
+                "Parameter $id ($from $type $to) could not be found in the lavaan solution",
+            ),
+        )
 
         param_ind = param_index[id]
-        param_val = lav_values[lav_ind[1]]
+        param_val = lav_values[lav_ind]
         if isnan(out[param_ind])
             out[param_ind] = param_val
         else
@@ -540,3 +551,35 @@ lavaan_params(
     lav_col::Symbol = :est,
     lav_group = nothing,
 ) = lavaan_params!(fill(NaN, nparams(partable)), partable_lav, partable, lav_col, lav_group)
+
+"""
+    lavaan_row_values(partable_lav, partable::ParameterTable,
+                      lav_col::Symbol = :est, lav_group = nothing)
+
+Extract the values of the `lav_col` column of the lavaan parameter table
+`partable_lav` for every row of `partable`.
+
+In contrast to [`lavaan_params`](@ref), which returns one value per free model
+parameter, the result has one value per `partable` row: fixed parameters and
+rows sharing a parameter (e.g. equality constraints) are included.
+Rows without a matching lavaan row and missing lavaan values are `NaN`.
+
+The rows of the two tables are matched by [`lavaan_row_index`](@ref).
+"""
+function lavaan_row_values(
+    partable_lav,
+    partable::ParameterTable,
+    lav_col::Symbol = :est,
+    lav_group = nothing,
+)
+    lav_values = partable_lav[:, lav_col]
+    vals = fill(NaN, length(partable))
+    for (i, r) in enumerate(partable)
+        lav_ind =
+            lavaan_row_index(partable_lav, partable, r.from, r.relation, r.to, lav_group)
+        isnothing(lav_ind) && continue
+        v = lav_values[lav_ind]
+        ismissing(v) || (vals[i] = v)
+    end
+    return vals
+end
