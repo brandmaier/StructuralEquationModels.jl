@@ -80,6 +80,8 @@ include("additional_functions/start_val/start_fabin3.jl")
 include("additional_functions/start_val/start_simple.jl")
 include("additional_functions/artifacts.jl")
 include("additional_functions/simulation.jl")
+# standardized solution
+include("frontend/fit/standardized_solution.jl")
 # fit measures
 include("frontend/fit/fitmeasures/AIC.jl")
 include("frontend/fit/fitmeasures/BIC.jl")
@@ -167,6 +169,7 @@ export AbstractSem,
     update_estimate!,
     update_start!,
     update_se_hessian!,
+    update_std!,
     Fixed,
     fixed,
     Start,
@@ -192,7 +195,6 @@ export AbstractSem,
     BIC,
     χ²,
     dof,
-    fit_measures,
     minus2ll,
     p_value,
     RMSEA,

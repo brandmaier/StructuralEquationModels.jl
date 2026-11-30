@@ -9,7 +9,8 @@ id(term::LossTerm) = term.id
 
 Check if a SEM model term is a SEM loss function ([`SemLoss`](@ref)).
 """
-issemloss(term::LossTerm) = isa(loss(term), SemLoss)
+issemloss(term::LossTerm) = issemloss(loss(term))
+issemloss(loss::AbstractLoss) = isa(loss, SemLoss)
 
 for f in (
     :implied,
