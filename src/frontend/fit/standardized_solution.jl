@@ -11,6 +11,11 @@ correlations; with `cov_std = false` they are divided by the model-implied stand
 deviations of the variables.
 Heywood cases (negative model-implied variances) produce `NaN`.
 
+For multigroup models, `partable` is an `EnsembleParameterTable`, and the SEM terms of
+the model have to be named (e.g. `Sem(:group1 => ..., :group2 => ...)`).
+For models with unnamed (positional) terms, standardize each group separately with
+`update_std!(partable.tables[group], ram_matrices, θ)`.
+
 # See also
 [`explained_variance`](@ref), [`details`](@ref)
 """

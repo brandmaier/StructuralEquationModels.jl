@@ -111,6 +111,38 @@ end
         lav_col = :se,
     )
 
+    update_std!(partable, solution_ml)
+    test_estimates_rows(
+        partable,
+        solution_lav[:parameter_estimates_ml];
+        atol = 1e-3,
+        col = :std_all,
+        lav_col = :std_all,
+    )
+    test_estimates_rows(
+        partable,
+        solution_lav[:parameter_estimates_ml];
+        atol = 1e-3,
+        col = :std_lv,
+        lav_col = :std_lv,
+    )
+    test_explained_variance(solution_ml, solution_lav[:parameter_estimates_ml]; atol = 1e-3)
+
+    # standardized values compose with bootstrap resampling
+    std_boot = @suppress bootstrap(
+        solution_ml,
+        fit -> SEM.standardized_values(
+            partable,
+            SEM.ram_matrices(sem_term(fit.model)),
+            solution(fit),
+        );
+        n_boot = 5,
+    )
+    @test any(std_boot.converged_mask)
+    @test all(
+        length(s) == length(partable) for s in std_boot.samples[std_boot.converged_mask]
+    )
+
     test_bootstrap(solution_ml)
     smoketest_CI_z(solution_ml, partable)
 end
@@ -296,6 +328,27 @@ end
         lav_col = :se,
     )
 
+    update_std!(partable_mean, solution_ml)
+    test_estimates_rows(
+        partable_mean,
+        solution_lav[:parameter_estimates_ml_mean];
+        atol = 1e-3,
+        col = :std_all,
+        lav_col = :std_all,
+    )
+    test_estimates_rows(
+        partable_mean,
+        solution_lav[:parameter_estimates_ml_mean];
+        atol = 1e-3,
+        col = :std_lv,
+        lav_col = :std_lv,
+    )
+    test_explained_variance(
+        solution_ml,
+        solution_lav[:parameter_estimates_ml_mean];
+        atol = 1e-3,
+    )
+
     test_bootstrap(solution_ml)
     smoketest_CI_z(solution_ml, partable_mean)
 end
@@ -432,6 +485,27 @@ end
         atol = 0.002,
         col = :se,
         lav_col = :se,
+    )
+
+    update_std!(partable_mean, solution_ml)
+    test_estimates_rows(
+        partable_mean,
+        solution_lav[:parameter_estimates_fiml];
+        atol = 1e-3,
+        col = :std_all,
+        lav_col = :std_all,
+    )
+    test_estimates_rows(
+        partable_mean,
+        solution_lav[:parameter_estimates_fiml];
+        atol = 1e-3,
+        col = :std_lv,
+        lav_col = :std_lv,
+    )
+    test_explained_variance(
+        solution_ml,
+        solution_lav[:parameter_estimates_fiml];
+        atol = 1e-3,
     )
 
     # test_bootstrap(solution_ml) # too much compute

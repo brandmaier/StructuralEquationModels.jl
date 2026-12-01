@@ -63,6 +63,31 @@ end
         lav_col = :se,
         lav_groups = Dict(:Pasteur => 1, :Grant_White => 2),
     )
+
+    # standardized solution: equality-constrained loadings get group-specific values
+    update_std!(partable, solution_ml)
+    test_estimates_rows(
+        partable,
+        solution_lav[:parameter_estimates_ml];
+        atol = 1e-3,
+        col = :std_all,
+        lav_col = :std_all,
+        lav_groups = Dict(:Pasteur => 1, :Grant_White => 2),
+    )
+    test_estimates_rows(
+        partable,
+        solution_lav[:parameter_estimates_ml];
+        atol = 1e-3,
+        col = :std_lv,
+        lav_col = :std_lv,
+        lav_groups = Dict(:Pasteur => 1, :Grant_White => 2),
+    )
+    test_explained_variance(
+        solution_ml,
+        solution_lav[:parameter_estimates_ml];
+        atol = 1e-3,
+        lav_groups = Dict(:Pasteur => 1, :Grant_White => 2),
+    )
 end
 
 ############################################################################################
@@ -317,6 +342,35 @@ if !isnothing(specification_miss_g1)
             col = :se,
             lav_col = :se,
             lav_groups = Dict(:Pasteur => 1, :Grant_White => 2),
+        )
+
+        # standardized solution: this model has unnamed (positional) terms,
+        # so each group is standardized separately via the low-level API
+        for (group, spec) in pairs(specification_miss)
+            update_std!(partable_miss.tables[group], spec, solution.solution)
+        end
+        test_estimates_rows(
+            partable_miss,
+            solution_lav[:parameter_estimates_fiml];
+            atol = 1e-3,
+            col = :std_all,
+            lav_col = :std_all,
+            lav_groups = Dict(:Pasteur => 1, :Grant_White => 2),
+        )
+        test_estimates_rows(
+            partable_miss,
+            solution_lav[:parameter_estimates_fiml];
+            atol = 1e-3,
+            col = :std_lv,
+            lav_col = :std_lv,
+            lav_groups = Dict(:Pasteur => 1, :Grant_White => 2),
+        )
+        # unnamed terms are reported as :group_1, :group_2 (construction order)
+        test_explained_variance(
+            solution,
+            solution_lav[:parameter_estimates_fiml];
+            atol = 1e-3,
+            lav_groups = Dict(:group_1 => 1, :group_2 => 2),
         )
 
         test_bootstrap(solution; compare_bs = false, rtol_hessian = 0.5)
