@@ -65,7 +65,13 @@ end
     )
 
     # standardized solution: equality-constrained loadings get group-specific values
-    update_std!(partable, solution_ml)
+    update_std!(partable, solution_ml; column = :std_all)
+    update_std!(
+        partable,
+        solution_ml;
+        std_vars = [:visual, :textual, :speed],
+        column = :std_lv,
+    )
     test_estimates_rows(
         partable,
         solution_lav[:parameter_estimates_ml];
@@ -347,7 +353,19 @@ if !isnothing(specification_miss_g1)
         # standardized solution: this model has unnamed (positional) terms,
         # so each group is standardized separately via the low-level API
         for (group, spec) in pairs(specification_miss)
-            update_std!(partable_miss.tables[group], spec, solution.solution)
+            update_std!(
+                partable_miss.tables[group],
+                spec,
+                solution.solution;
+                column = :std_all,
+            )
+            update_std!(
+                partable_miss.tables[group],
+                spec,
+                solution.solution;
+                std_vars = [:visual, :textual, :speed],
+                column = :std_lv,
+            )
         end
         test_estimates_rows(
             partable_miss,

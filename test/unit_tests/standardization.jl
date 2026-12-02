@@ -70,11 +70,13 @@ var_y = θ[3]^2 * ψ + θ[7]
 end
 
 @testset "standardized_ram_matrices (latents only)" begin
-    mats = standardized_ram_matrices(ram, θ; std_lv = true)
+    mats = standardized_ram_matrices(ram, θ; std_vars = [:f1])
     @test mats.A[2, 5] ≈ θ[1] * sqrt(ψ)
     @test mats.S[2, 2] ≈ θ[5]
     @test mats.S[5, 5] ≈ 1.0
     @test mats.M[2] ≈ 2.0
+    # unknown variable names are rejected
+    @test_throws ArgumentError standardized_ram_matrices(ram, θ; std_vars = [:nonsense])
 end
 
 @testset "correlation invariant (cov_std = false)" begin
@@ -82,8 +84,8 @@ end
     mats_nc = standardized_ram_matrices(ram, θ; cov_std = false)
     C_std = implied_covariance_full(mats_nc.A, mats_nc.S)
     @test C_std ≈ mats.C ./ (mats.sd .* mats.sd') atol = 1e-12
-    # std_lv: latent variances are 1, observed scale kept
-    mats_lv = standardized_ram_matrices(ram, θ; std_lv = true, cov_std = false)
+    # std_vars: latent variances are 1, observed scale kept
+    mats_lv = standardized_ram_matrices(ram, θ; std_vars = [:f1], cov_std = false)
     C_lv = implied_covariance_full(mats_lv.A, mats_lv.S)
     @test C_lv[5, 5] ≈ 1.0
     @test diag(C_lv)[1:4] ≈ diag(mats.C)[1:4]
@@ -223,9 +225,13 @@ end
     partable = ParameterTable(ram)
     update_estimate!(partable, fit)
     @test update_std!(partable, fit) === partable
-    @test haskey(partable.columns, :std_all) && haskey(partable.columns, :std_lv)
+    @test haskey(partable.columns, :standardized)
     vals = standardized_values(partable, ram, θ)
-    @test partable.columns[:std_all] ≈ vals
+    @test partable.columns[:standardized] ≈ vals
+    # standardized variable subset (std.lv) with a custom column name
+    update_std!(partable, fit; std_vars = [:f1], column = :std_lv)
+    @test partable.columns[:std_lv] ≈
+          standardized_values(partable, ram, θ; std_vars = [:f1])
 
     df = explained_variance(fit)
     @test propertynames(df) == [:variable, :R2]
@@ -247,7 +253,7 @@ end
     partables = EnsembleParameterTable(Dict(:g1 => ram, :g2 => ram))
     @test update_std!(partables, fit) === partables
     for table in values(partables.tables)
-        @test table.columns[:std_all] ≈ standardized_values(table, ram, θ)
+        @test table.columns[:standardized] ≈ standardized_values(table, ram, θ)
     end
 
     df = explained_variance(fit)

@@ -48,7 +48,7 @@ end
 function explained_variance(ram::RAMMatrices, θ::AbstractVector)
     isnothing(vars(ram)) &&
         throw(ArgumentError("RAMMatrices do not contain variable names"))
-    S_std = standardized_ram_matrices(ram, θ; std_lv = false).S
+    S_std = standardized_ram_matrices(ram, θ).S
     endogenous = endogenous_mask(ram)
     T = eltype(S_std)
     R2 = Vector{Union{Missing, T}}(undef, nvars(ram))

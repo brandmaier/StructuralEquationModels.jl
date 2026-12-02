@@ -1,33 +1,51 @@
 """
-    update_std!(partable::AbstractParameterTable, fit::SemFit; cov_std::Bool = true)
+    update_std!(partable::AbstractParameterTable, fit::SemFit;
+                std_vars = nothing, column::Symbol = :standardized,
+                cov_std::Bool = true)
 
-Write the standardized solution to the `:std_all` and `:std_lv` columns of `partable`.
+Write the standardized solution to the `column` column of `partable`.
 
-`:std_all` is the completely standardized solution (all variables standardized to
-unit variance), `:std_lv` standardizes the latent variables only.
-If `cov_std = true` (the default, matching lavaan's `cov.std`), residual covariances
-are divided by the respective residual standard deviations, i.e. reported as residual
-correlations; with `cov_std = false` they are divided by the model-implied standard
-deviations of the variables.
+By default, the completely standardized solution is written to the `:standardized` column.
+If `std_vars` is a vector of variable names, only these variables are standardized,
+e.g. for standardizing only latent variables:
+
+    update_std!(partable, fit; std_vars = latent_vars(partable), column = :std_lv)
+
+If `cov_std = true`, residual covariances of standardized variables are divided by the 
+respective residual standard deviations, i.e. reported as residual correlations; 
+with `cov_std = false` they are divided by the model-implied standard deviations of the 
+variables.
 Heywood cases (negative model-implied variances) produce `NaN`.
 
 For multigroup models, `partable` is an `EnsembleParameterTable`, and the SEM terms of
-the model have to be named (e.g. `Sem(:group1 => ..., :group2 => ...)`).
+the model have to be named like its groups (e.g. `Sem(:group1 => ..., :group2 => ...)`).
 For models with unnamed (positional) terms, standardize each group separately with
 `update_std!(partable.tables[group], ram_matrices, θ)`.
 
 # See also
 [`explained_variance`](@ref), [`details`](@ref)
 """
-function update_std!(partable::ParameterTable, fit::SemFit; cov_std::Bool = true)
+function update_std!(
+    partable::ParameterTable,
+    fit::SemFit;
+    std_vars::Union{Nothing, AbstractVector{Symbol}} = nothing,
+    column::Symbol = :standardized,
+    cov_std::Bool = true,
+)
     ram = ram_matrices(sem_term(fit.model))
-    return update_std!(partable, ram, solution(fit); cov_std)
+    return update_std!(partable, ram, solution(fit); std_vars, column, cov_std)
 end
 
-function update_std!(partables::EnsembleParameterTable, fit::SemFit; cov_std::Bool = true)
+function update_std!(
+    partables::EnsembleParameterTable,
+    fit::SemFit;
+    std_vars::Union{Nothing, AbstractVector{Symbol}} = nothing,
+    column::Symbol = :standardized,
+    cov_std::Bool = true,
+)
     for (group, partable) in pairs(partables.tables)
         ram = ram_matrices(sem_term(fit.model, group))
-        update_std!(partable, ram, solution(fit); cov_std)
+        update_std!(partable, ram, solution(fit); std_vars, column, cov_std)
     end
     return partables
 end
@@ -36,18 +54,17 @@ function update_std!(
     partable::ParameterTable,
     ram::RAMMatrices,
     θ::AbstractVector;
+    std_vars::Union{Nothing, AbstractVector{Symbol}} = nothing,
+    column::Symbol = :standardized,
     cov_std::Bool = true,
 )
-    partable.columns[:std_all] =
-        standardized_values(partable, ram, θ; std_lv = false, cov_std)
-    partable.columns[:std_lv] =
-        standardized_values(partable, ram, θ; std_lv = true, cov_std)
+    partable.columns[column] = standardized_values(partable, ram, θ; std_vars, cov_std)
     return partable
 end
 
 """
     standardized_values(partable::ParameterTable, ram::RAMMatrices, θ::AbstractVector;
-                        std_lv::Bool = false, cov_std::Bool = true)
+                        std_vars = nothing, cov_std::Bool = true)
 
 Standardized value for every row of `partable` (free and fixed) at the parameter
 values `θ`, see [`standardized_ram_matrices`](@ref) for the keyword arguments.
@@ -56,12 +73,12 @@ function standardized_values(
     partable::ParameterTable,
     ram::RAMMatrices,
     θ::AbstractVector;
-    std_lv::Bool = false,
+    std_vars::Union{Nothing, AbstractVector{Symbol}} = nothing,
     cov_std::Bool = true,
 )
     isnothing(vars(ram)) &&
         throw(ArgumentError("RAMMatrices do not contain variable names"))
-    mats = standardized_ram_matrices(ram, θ; std_lv, cov_std)
+    mats = standardized_ram_matrices(ram, θ; std_vars, cov_std)
     var_index = Dict(v => i for (i, v) in enumerate(vars(ram)))
 
     function lookup(var::Symbol)
@@ -94,9 +111,12 @@ end
 
 """
     standardized_ram_matrices(ram::RAMMatrices, θ::AbstractVector;
-                              std_lv::Bool = false, cov_std::Bool = true)
+                              std_vars = nothing, cov_std::Bool = true)
 
 Standardize the RAM matrices at the parameter values `θ`.
+
+Per default, all variables are standardized; if `std_vars` is a vector of variable
+names, only these variables are standardized and all others keep their original scale.
 
 Returns a named tuple `(A, S, M, C, sd)` with the standardized matrices
 (`M === nothing` if the model has no meanstructure), the model-implied covariance
@@ -106,20 +126,19 @@ Negative (Heywood) model-implied variances result in `NaN` entries.
 function standardized_ram_matrices(
     ram::RAMMatrices,
     θ::AbstractVector;
-    std_lv::Bool = false,
+    std_vars::Union{Nothing, AbstractVector{Symbol}} = nothing,
     cov_std::Bool = true,
 )
     T = promote_type(eltype(θ), Float64)
     A = materialize(T, ram.A, θ)
     S = materialize(T, ram.S, θ)
     M = isnothing(ram.M) ? nothing : materialize(T, ram.M, θ)
+    std_mask = std_vars_mask(ram, std_vars)
 
     C = implied_covariance_full(A, S)
     sd = _sqrt_nan.(diag(C))
-    if std_lv # observed variables keep their original scale
-        for i in eachindex(sd)
-            isobserved_var(ram, i) && (sd[i] = one(T))
-        end
+    for i in eachindex(sd)
+        std_mask[i] || (sd[i] = one(T)) # unstandardized variables keep their scale
     end
 
     A_std = A .* transpose(sd) ./ sd
@@ -127,10 +146,7 @@ function standardized_ram_matrices(
 
     # divisors for the off-diagonal (residual covariance) entries of S
     d = if cov_std
-        [
-            (std_lv && isobserved_var(ram, i)) ? one(T) : _sqrt_nan(abs(S[i, i])) for
-            i in axes(S, 1)
-        ]
+        [std_mask[i] ? _sqrt_nan(abs(S[i, i])) : one(T) for i in axes(S, 1)]
     else
         sd
     end
@@ -145,6 +161,22 @@ end
 ############################################################################################
 ### helper functions
 ############################################################################################
+
+# mask of the variables (in vars(ram) order) that are to be standardized:
+# all variables if std_vars === nothing
+function std_vars_mask(ram::RAMMatrices, std_vars::Union{Nothing, AbstractVector{Symbol}})
+    isnothing(std_vars) && return trues(nvars(ram))
+    isnothing(vars(ram)) &&
+        throw(ArgumentError("RAMMatrices do not contain variable names"))
+    mask = falses(nvars(ram))
+    for v in std_vars
+        i = findfirst(==(v), vars(ram))
+        isnothing(i) &&
+            throw(ArgumentError("Variable $v (std_vars) not found in the model"))
+        mask[i] = true
+    end
+    return mask
+end
 
 ram_matrices(implied::SemImplied) = implied.ram_matrices
 ram_matrices(loss::SemLoss) = ram_matrices(implied(loss))

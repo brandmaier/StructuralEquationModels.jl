@@ -111,7 +111,13 @@ end
         lav_col = :se,
     )
 
-    update_std!(partable, solution_ml)
+    update_std!(partable, solution_ml; column = :std_all)
+    update_std!(
+        partable,
+        solution_ml;
+        std_vars = SEM.latent_vars(partable),
+        column = :std_lv,
+    )
     test_estimates_rows(
         partable,
         solution_lav[:parameter_estimates_ml];
@@ -328,7 +334,13 @@ end
         lav_col = :se,
     )
 
-    update_std!(partable_mean, solution_ml)
+    update_std!(partable_mean, solution_ml; column = :std_all)
+    update_std!(
+        partable_mean,
+        solution_ml;
+        std_vars = SEM.latent_vars(partable_mean),
+        column = :std_lv,
+    )
     test_estimates_rows(
         partable_mean,
         solution_lav[:parameter_estimates_ml_mean];
@@ -487,7 +499,13 @@ end
         lav_col = :se,
     )
 
-    update_std!(partable_mean, solution_ml)
+    update_std!(partable_mean, solution_ml; column = :std_all)
+    update_std!(
+        partable_mean,
+        solution_ml;
+        std_vars = SEM.latent_vars(partable_mean),
+        column = :std_lv,
+    )
     test_estimates_rows(
         partable_mean,
         solution_lav[:parameter_estimates_fiml];
