@@ -3,8 +3,8 @@
 ```@setup colored
 using StructuralEquationModels
 
-observed_vars = [:x1, :x2, :x3, :y1, :y2, :y3, :y4, :y5, :y6, :y7, :y8]
-latent_vars = [:ind60, :dem60, :dem65]
+obs_vars = [:x1, :x2, :x3, :y1, :y2, :y3, :y4, :y5, :y6, :y7, :y8]
+lat_vars = [:ind60, :dem60, :dem65]
 
 graph = @StenoGraph begin
 
@@ -19,8 +19,8 @@ graph = @StenoGraph begin
     ind60 → dem65
 
     # variances
-    _(observed_vars) ↔ _(observed_vars)
-    _(latent_vars) ↔ _(latent_vars)
+    _(obs_vars) ↔ _(obs_vars)
+    _(lat_vars) ↔ _(lat_vars)
 
     # covariances
     y1 ↔ y5
@@ -32,8 +32,8 @@ end
 
 partable = ParameterTable(
     graph,
-    latent_vars = latent_vars,
-    observed_vars = observed_vars)
+    latent_vars = lat_vars,
+    observed_vars = obs_vars)
 
 data = example_data("political_democracy")
 
@@ -81,6 +81,8 @@ update_estimate!(partable, model_fit)
 details(partable)
 ```
 
+## Standard Errors
+
 We can also update the `ParameterTable` object with other information via [`update_partable!`](@ref). For example, we can obtain standard errors from the inverse Hessian with [`se_hessian`](@ref) or by bootstrapping with [`se_bootstrap`](@ref), and add both to the table to compare them:
 
 ```@example colored; ansicolor = true
@@ -92,6 +94,8 @@ update_partable!(partable, :se_bootstrap, model_fit, se_bs)
 
 details(partable)
 ```
+
+## p-values and CIs
 
 From a vector of standard errors we can also compute *p*-values and confidence intervals for the parameter estimates.
 [`z_test!`](@ref) adds the two-sided *p*-value of the test that each parameter is zero (using `z = estimate / se`), and [`normal_CI!`](@ref) adds the lower and upper bounds of a normal-theory confidence interval (95% by default).
@@ -108,6 +112,32 @@ The non-mutating variants [`z_test`](@ref) and [`normal_CI`](@ref) return the va
 
 Beyond standard errors, [`bootstrap`](@ref) draws bootstrap samples of an arbitrary statistic of a fitted model (not only the parameter estimates), while [`se_bootstrap`](@ref) is a convenience wrapper returning bootstrapped standard errors.
 Both support parallel resampling across the available Julia threads via the `parallel = true` keyword.
+
+## Standardized solution and explained variance
+
+[`update_std!`](@ref) adds the standardized solution to the parameter table.
+By default, all variables are standardized, and the values are written to the `:standardized` column:
+
+```@example colored; ansicolor = true
+update_std!(partable, model_fit)
+
+details(partable; show_columns = [:from, :relation, :to, :estimate, :standardized])
+```
+
+The `std_vars` keyword argument takes a vector of variables to standardize, and the `column` keyword argument sets the name of the added column.
+For example, to standardize only the latent variables:
+
+```@example colored; ansicolor = true
+update_std!(partable, model_fit; std_vars = latent_vars(partable), column = :std_lv)
+
+details(partable; show_columns = [:from, :relation, :to, :estimate, :standardized, :std_lv])
+```
+
+The explained variance (R²) of the variables in the model can be computed as
+
+```@example colored; ansicolor = true
+explained_variance(model_fit)
+```
 
 ## Export results
 
@@ -165,4 +195,11 @@ z_test
 z_test!
 normal_CI
 normal_CI!
+```
+
+## Standardized solution
+
+```@docs
+update_std!
+explained_variance
 ```

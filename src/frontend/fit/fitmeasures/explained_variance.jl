@@ -11,8 +11,8 @@ For multigroup models, a `:group` column is added.
 
 # Extended help
 
-R² is computed from the completely standardized solution (see [`update_std!`](@ref))
-as ``1 - S^{std.all}_{jj}``, i.e. one minus the standardized residual variance.
+R² is computed from the completely standardized solution (see [`update_std!`](@ref)),
+i.e. one minus the standardized residual variance.
 Exogenous variables (no incoming directed path) have an R² of exactly 0.
 Heywood cases: a negative model-implied total variance or a negative residual variance 
 estimate is reported as `missing`, while a residual variance exceeding the total variance

@@ -80,8 +80,8 @@ end
 
 """
     bootstrap(
-        fitted::SemFit;
-        statistic = solution,
+        fitted::SemFit,
+        statistic = solution;
         n_boot = 3000,
         data = nothing,
         engine = :Optim,
@@ -115,8 +115,8 @@ For multi-group models, each group is resampled independently.
 ```julia
 # 1000 bootstrap samples of the minimum, fitted with :Optim
 bootstrap(
-    fitted;
-    statistic = StructuralEquationModels.minimum,
+    fitted,
+    StructuralEquationModels.minimum;
     n_boot = 1000,
     engine = :Optim,
 )
