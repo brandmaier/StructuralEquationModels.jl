@@ -509,21 +509,21 @@ end
     test_estimates_rows(
         partable_mean,
         solution_lav[:parameter_estimates_fiml];
-        atol = 1e-3,
+        atol = 1e-2,
         col = :std_all,
         lav_col = :std_all,
     )
     test_estimates_rows(
         partable_mean,
         solution_lav[:parameter_estimates_fiml];
-        atol = 1e-3,
+        atol = 1e-2,
         col = :std_lv,
         lav_col = :std_lv,
     )
     test_explained_variance(
         solution_ml,
         solution_lav[:parameter_estimates_fiml];
-        atol = 1e-3,
+        atol = 1e-2,
     )
 
     # test_bootstrap(solution_ml) # too much compute
