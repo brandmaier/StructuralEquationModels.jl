@@ -139,3 +139,29 @@ end
     @test nparams(ram_matrices) == nparams(partable)
     @test param_labels(ram_matrices) == param_labels(partable)
 end
+
+@testset "modifier broadcasting" begin
+    bc_vars = obs_vars[1:3]
+    # modifiers broadcast as scalars over vectors of variables ...
+    graph_bc = @StenoGraph begin
+        visual → fixed(1.0) .* _(bc_vars)
+        textual → label(:a) .* _(bc_vars)
+        speed → start(0.5) .* _(bc_vars)
+        comb → fixed(1.0, 2.0) .* _(bc_vars)
+        fcov ↔ label(:c) .* _(bc_vars)
+    end
+    # ... equivalent to wrapping them in a vector ...
+    graph_ref = @StenoGraph begin
+        visual → [fixed(1.0)] .* _(bc_vars)
+        textual → [label(:a)] .* _(bc_vars)
+        speed → [start(0.5)] .* _(bc_vars)
+        comb → [fixed(1.0, 2.0)] .* _(bc_vars)
+        fcov ↔ [label(:c)] .* _(bc_vars)
+    end
+    @test graph_bc == graph_ref
+    # ... and to writing the modifier on every edge
+    graph_explicit = @StenoGraph begin
+        visual → fixed(1.0) * x1 + fixed(1.0) * x2 + fixed(1.0) * x3
+    end
+    @test graph_bc[1:3] == graph_explicit
+end

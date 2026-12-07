@@ -27,6 +27,9 @@ struct Label{N} <: EdgeModifier
 end
 label(args...) = Label(args)
 
+# modifiers are scalars for broadcasting, e.g. `fixed(1) .* _(observed_vars)`
+Base.Broadcast.broadcastable(x::Union{Fixed, Start, Label}) = Ref(x)
+
 # test whether the modifier is NaN
 isnanmodval(val::Number) = isnan(val)
 isnanmodval(val::Symbol) = val == :NaN
