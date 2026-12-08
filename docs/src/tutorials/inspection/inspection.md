@@ -139,6 +139,19 @@ The explained variance (R²) of the variables in the model can be computed as
 explained_variance(model_fit)
 ```
 
+## Model-implied statistics
+
+[`implied_statistics!`](@ref) computes the model-implied covariance matrix and mean vector of the observed variables at the parameter estimates:
+
+```@example colored; ansicolor = true
+stats = implied_statistics!(model_fit)
+
+stats.cov
+```
+
+For models without meanstructure, `stats.mean` is a vector of zeros.
+To simulate data from the distribution implied by a fitted model, use `rand(model_fit, n)`.
+
 ## Export results
 
 You may convert a `ParameterTable` to a `DataFrame` and use the [`DataFrames`](https://github.com/JuliaData/DataFrames.jl) package for further analysis (or to save it to your hard drive).
@@ -202,4 +215,10 @@ normal_CI!
 ```@docs
 update_std!
 explained_variance
+```
+
+## Implied statistics
+
+```@docs
+implied_statistics!
 ```

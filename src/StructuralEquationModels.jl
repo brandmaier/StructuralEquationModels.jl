@@ -80,6 +80,8 @@ include("additional_functions/start_val/start_fabin3.jl")
 include("additional_functions/start_val/start_simple.jl")
 include("additional_functions/artifacts.jl")
 include("additional_functions/simulation.jl")
+# model-implied statistics
+include("frontend/fit/implied_statistics.jl")
 # standardized solution
 include("frontend/fit/standardized_solution.jl")
 # fit measures
@@ -153,6 +155,7 @@ export AbstractSem,
     SemFit,
     minimum,
     solution,
+    implied_statistics!,
     details,
     objective!,
     gradient!,

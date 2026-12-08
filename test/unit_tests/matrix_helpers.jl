@@ -1,6 +1,10 @@
 using StructuralEquationModels, Test, Random, SparseArrays, LinearAlgebra
 using StructuralEquationModels:
-    CommutationMatrix, transpose_linear_indices, duplication_matrix, elimination_matrix
+    CommutationMatrix,
+    transpose_linear_indices,
+    duplication_matrix,
+    elimination_matrix,
+    vech_to_symmetric
 
 Random.seed!(73721)
 
@@ -46,4 +50,12 @@ end
     # elimination
     E = elimination_matrix(m)
     @test E * vec(A) == A[tril(trues(size(A)))]
+end
+
+@testset "vech_to_symmetric" begin
+    @test vech_to_symmetric([1.0, 2, 3, 4, 5, 6]) == [1 2 3; 2 4 5; 3 5 6]
+    A = rand(m, m)
+    A = A * A'
+    @test vech_to_symmetric(A[tril(trues(size(A)))]) == A
+    @test_throws DimensionMismatch vech_to_symmetric([1.0, 2, 3, 4])
 end

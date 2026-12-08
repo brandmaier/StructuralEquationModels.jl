@@ -134,6 +134,19 @@ end
     )
     test_explained_variance(solution_ml, solution_lav[:parameter_estimates_ml]; atol = 1e-3)
 
+    # implied statistics at the solution match the pure recomputation
+    ram = SEM.ram_matrices(sem_term(model_ml))
+    F = Matrix(ram.F)
+    stats = implied_statistics!(solution_ml)
+    @test stats.cov ≈ F * SEM.implied_covariance_full(ram, solution(solution_ml)) * F'
+    @test stats.mean == zeros(size(F, 1))
+    # the model + params method gives the same result
+    @test implied_statistics!(model_ml, solution(solution_ml)) == stats
+    # returned arrays are copies: unaffected by later evaluations of the model
+    cov_backup = copy(stats.cov)
+    objective!(model_ml, 2 .* solution(solution_ml))
+    @test stats.cov == cov_backup
+
     # standardized values compose with bootstrap resampling
     std_boot = @suppress bootstrap(
         solution_ml,
@@ -165,6 +178,16 @@ end
         col = :se,
         lav_col = :se,
     )
+
+    # implied statistics with vech-ed symbolic implied covariance
+    ram_ls = SEM.ram_matrices(sem_term(model_ls_sym))
+    F_ls = Matrix(ram_ls.F)
+    stats_ls = implied_statistics!(solution_ls)
+    @test stats_ls.cov ≈
+          F_ls * SEM.implied_covariance_full(ram_ls, solution(solution_ls)) * F_ls'
+    @test stats_ls.mean == zeros(size(F_ls, 1))
+    # rand works with the vech-ed implied covariance
+    @test size(rand(solution_ls, 10)) == (10, size(F_ls, 1))
 
     test_bootstrap(solution_ls; compare_bs = false)
     smoketest_CI_z(solution_ls, partable)
@@ -366,6 +389,16 @@ end
         solution_lav[:parameter_estimates_ml_mean];
         atol = 1e-2,
     )
+
+    # implied statistics of a model with meanstructure
+    ram = SEM.ram_matrices(sem_term(model_ml))
+    F = Matrix(ram.F)
+    θ = solution(solution_ml)
+    stats = implied_statistics!(solution_ml)
+    @test stats.cov ≈ F * SEM.implied_covariance_full(ram, θ) * F'
+    A = SEM.materialize(Float64, ram.A, θ)
+    M = SEM.materialize(Float64, ram.M, θ)
+    @test stats.mean ≈ F * ((one(A) - A) \ M)
 
     test_bootstrap(solution_ml)
     smoketest_CI_z(solution_ml, partable_mean)

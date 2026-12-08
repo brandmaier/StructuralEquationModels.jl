@@ -94,6 +94,16 @@ end
         atol = 1e-3,
         lav_groups = Dict(:Pasteur => 1, :Grant_White => 2),
     )
+
+    # implied statistics are computed per group
+    @test_throws ErrorException implied_statistics!(solution_ml) # group must be specified
+    for group in [:Pasteur, :Grant_White]
+        ram = SEM.ram_matrices(sem_term(model_ml_multigroup, group))
+        F = Matrix(ram.F)
+        stats = implied_statistics!(solution_ml; group)
+        @test stats.cov ≈ F * SEM.implied_covariance_full(ram, solution(solution_ml)) * F'
+        @test stats.mean == zeros(size(F, 1))
+    end
 end
 
 ############################################################################################

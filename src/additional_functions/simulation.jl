@@ -20,16 +20,11 @@ rand(model, start_simple(model), 100)
 ```
 """
 function Distributions.rand(implied::SemImplied, params, n::Integer)
-    if !isnothing(params)
-        # update the implied covariances with the new model params
-        update!(EvaluationTargets{true, false, false}(), implied, params)
-    end
-    Σ = Symmetric(implied.Σ)
-    if MeanStruct(implied) === NoMeanStruct
-        return permutedims(rand(MvNormal(Σ), n))
-    elseif MeanStruct(implied) === HasMeanStruct
-        return permutedims(rand(MvNormal(implied.μ, Σ), n))
-    end
+    # without params, sample from the current state of the implied covariances and means
+    stats =
+        isnothing(params) ? _implied_statistics(implied) :
+        implied_statistics!(implied, params)
+    return permutedims(rand(MvNormal(stats.mean, Symmetric(stats.cov)), n))
 end
 
 Distributions.rand(loss::SemLoss, params, n::Integer) = rand(SEM.implied(loss), params, n)

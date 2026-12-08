@@ -69,6 +69,21 @@ function elimination_matrix(n::Integer)
     return L
 end
 
+# reconstruct a symmetric matrix from its half-vectorization
+# (columnwise lower triangle, cf. eval_Σ_symbolic)
+function vech_to_symmetric(v::AbstractVector)
+    n = round(Int, (sqrt(8 * length(v) + 1) - 1) / 2)
+    n * (n + 1) == 2 * length(v) ||
+        throw(DimensionMismatch("length $(length(v)) is not a triangular number"))
+    M = Matrix{eltype(v)}(undef, n, n)
+    k = 0
+    for j in 1:n, i in j:n
+        k += 1
+        M[i, j] = M[j, i] = v[k]
+    end
+    return M
+end
+
 # truncate eigenvalues of a symmetric matrix and return the result
 function trunc_eigvals(
     mtx::AbstractMatrix{T},
