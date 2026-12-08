@@ -3,6 +3,7 @@
 ############################################################################################
 """
     rand(sem::Union{Sem, SemLoss, SemImplied}, [params], n)
+    rand(fitted::SemFit, n)
 
 Sample from the multivariate normal distribution implied by the SEM model.
 
@@ -10,6 +11,7 @@ Sample from the multivariate normal distribution implied by the SEM model.
 - `sem`: SEM model to use. Ensemble models with multiple SEM terms are not supported.
 - `params`: optional SEM model parameters to simulate from, otherwise uses the
   current state of implied covariances and means.
+- `fitted`: fitted SEM; samples at the parameter estimates (`solution(fitted)`).
 - `n::Integer`: Number of samples to draw.
 
 # Examples
@@ -36,6 +38,8 @@ Distributions.rand(model::Sem, params, n::Integer) = rand(sem_term(model), param
 
 Distributions.rand(wrapper::SemFiniteDiff, params, n::Integer) =
     rand(wrapper.model, params, n)
+
+Distributions.rand(fitted::SemFit, n::Integer) = rand(model(fitted), solution(fitted), n)
 
 # rand() overloads without SEM params
 Distributions.rand(implied::Union{SemImplied, SemLoss, Sem}, n::Integer) =

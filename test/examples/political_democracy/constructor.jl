@@ -190,11 +190,17 @@ end
     model_ml_new = replace_observed(model_ml, rand(model_ml, params, 1_000_000))
     model_ml_sym_new = replace_observed(model_ml_sym, rand(model_ml_sym, params, 1_000_000))
     # fit models
-    sol_ml = solution(fit(semoptimizer, model_ml_new))
+    fit_ml = fit(semoptimizer, model_ml_new)
+    sol_ml = solution(fit_ml)
     sol_ml_sym = solution(fit(semoptimizer, model_ml_sym_new))
     # check solution
     @test maximum(abs.(sol_ml - params)) < 0.01
     @test maximum(abs.(sol_ml_sym - params)) < 0.01
+    # rand(fit, n) samples at the parameter estimates
+    Random.seed!(2305)
+    samples_fit = rand(fit_ml, 10)
+    Random.seed!(2305)
+    @test samples_fit == rand(StructuralEquationModels.model(fit_ml), sol_ml, 10)
 end
 
 ############################################################################################
